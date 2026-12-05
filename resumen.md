@@ -1,0 +1,35 @@
+## Cristóbal — Colecciones y funcionamiento previo
+
+RF-01 y RF-02. `GestorAlquileresApp` guarda los alquileres en un `List<Alquiler>` (`ArrayList`) y los catálogos en `List<Cliente>` y `List<Vehiculo>`. `agregarAlquiler` usa `add` y el tamaño de la lista sustituye al contador: desaparecen el límite de 1000 y los huecos nulos. `obtenerAlquileres()` devuelve una copia de la lista en orden de registro, con los mismos objetos; las variantes por cliente y por vehículo, y los filtros de vehículos por tipo y por tipo y categoría, devuelven listas, vacías si no hay coincidencias. El histórico, el listado y el cliente frecuente (umbral 3) recorren solo los alquileres registrados.
+
+Los catálogos conservan los seis clientes y nueve vehículos en el mismo orden. La identificación y la selección usan `size()` y `get(i)`: el número mostrado es la posición en la lista y un número igual a `size()` se rechaza. Se añaden `obtenerClientes()` y `obtenerVehiculos()`, copias con los mismos objetos del catálogo.
+
+### Pruebas
+
+Con Apache Maven 3.9.16 y Eclipse Temurin 1.8.0_514, desde la raíz del proyecto. El POM compila con nivel 1.8 y la ejecución también se hizo sobre Java 8.
+
+- Antes del cambio, `mvn clean test`: 31 pruebas, 0 fallos.
+- Tras migrar los catálogos (primer commit): 39 pruebas, 0 fallos.
+- Tras migrar los alquileres: 44 pruebas, 0 fallos. `GestorAlquileresAppTest` pasa de 5 a 18 pruebas.
+
+Las cinco pruebas heredadas del gestor se adaptan a `List` sin perder sus comprobaciones. Las nuevas cubren cero, uno, varios y 1.001 alquileres (`registraMasDeMilAlquileresSinLimite`), orden, contenido y referencias con `assertSame`, consultas por cliente y vehículo sin coincidencias, los catálogos y sus filtros, la identificación válida (0 y 5) e inválida (6, -2, -1 y texto) y la selección de vehículos válida, inválida (número 3 con tres turismos) y no disponible. Para la selección, la prueba simula el teclado entregando una respuesta en cada lectura, porque `KeyBoard` crea un lector nuevo en cada pregunta.
+
+### Comprobación de consola
+
+Ejecutar el main de `GestorAlquileresApp` con el classpath Maven e introducir cada respuesta cuando aparezca su pregunta. Cada fila comienza en la pregunta de salida.
+
+| Entradas sucesivas | Resultado observado |
+| --- | --- |
+| N 0 1 1 1 0 3 (tres veces) | Clara alquila TNA2020 tres días: costes 150, 150 y 120 (tarifa normal, normal y cliente frecuente) |
+| N 0 3 | Tres alquileres de Clara, todos TNA2020 |
+| N 6 | Número de cliente inválido; vuelve a la pregunta de salida |
+| N 1 1 1 4 3 | Aitor, Turismo, cualquier categoría, número 3: «Número de vehículo no válido» y vuelve a pedir el tipo |
+| 1 4 0 2 | TNA2020 durante dos días, coste 100 |
+| N 1 3 | Un alquiler de Aitor |
+| S | Bye ... |
+
+### Integración local con las ramas de Miguel e Ismael
+
+Se combinaron en local esta rama, `miguel/consultas-informes` e `ismael/persistencia-json`, sin publicar la combinación. Ajustes necesarios al fusionar: `alquileresRegistrados()` devuelve `obtenerAlquileres()` sin `subList`; `guardarAlquileres` serializa la lista; `recuperarAlquileres` pasa los catálogos al conversor y asigna la lista recuperada; desaparece `elementosOcupados`; la selección usa `leerTipo()` con `List<Vehiculo>`; el menú muestra las opciones 1–8 en orden; y las pruebas de persistencia usan `get(i)` y `size()`. Resultado: 55 pruebas, 0 fallos.
+
+Sesión con la combinación: Clara registra TNA2020 y se guarda con 7; Aitor registra MNA2021 y el informe (6) da total 2. Al recuperar con 8, el informe da total 1, el filtro de Clara (4, 1) muestra TNA2020 y el de Aitor queda vacío. Recuperar un JSON truncado y una ruta inexistente muestra el error y vuelve al menú; el informe sigue en 1 y Clara conserva TNA2020.
