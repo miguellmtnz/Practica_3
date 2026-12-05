@@ -111,3 +111,22 @@ Introducir cada valor cuando se solicite; cada línea de la tabla empieza respon
 | `N 1 4 1` | Filtro de Aitor: `Sin alquileres.` |
 | `N 0 8 /tmp/practica3-no-existe-765432.json` | Error comunicado y vuelta al menú (usar una ruta inexistente). |
 | `N 0 6`, `N 0 4 1`, `S` | Total 1, Clara conserva TNA2020 y la aplicación termina normalmente. |
+
+## Miguel — Opcional Swing
+
+`VentanaAlquileres` muestra cliente, matrícula, tipo y fechas; «Actualizar» vuelve a consultar el gestor y «Informe» muestra el total y los recuentos por tipo mediante `ConsultasAlquileres`. Si no hay registros, aparece un aviso y el informe da total cero. La aplicación de consola sigue disponible.
+
+Desde la raíz, con Maven y Java instalados:
+
+```sh
+mvn clean test
+mvn dependency:build-classpath -Dmdep.outputFile=target/classpath.txt
+java -cp "target/classes:$(cat target/classpath.txt)" pit2027.VentanaAlquileres
+java -cp "target/classes:$(cat target/classpath.txt)" pit2027.VentanaAlquileres --demo
+```
+
+En VS Code también se puede ejecutar el `main` de `VentanaAlquileres` con el classpath Maven; para la demostración hay que pasar `--demo` como argumento. En ese modo, «Añadir ejemplos» registra en memoria un turismo de Clara y una motocicleta de Aitor, usando el catálogo; después se pulsa «Actualizar». Cada pulsación añade otros dos ejemplos. No se lee ningún archivo.
+
+Comprobación en este ordenador: antes y después de la ampliación, `mvn clean test` ejecutó 55 pruebas sin fallos, errores ni omisiones con Maven 3.9.15 y Microsoft OpenJDK 25.0.2 (`source` y `target` 1.8). Se abrió la ventana en el escritorio y se comprobaron mediante acciones automatizadas el estado vacío y el informe 0, la incorporación de ejemplos, la actualización a dos filas, el informe total 2 con Turismo 1 y Motocicleta 1, y el cierre. La consola arrancó y salió con `S`. No se ha ejecutado esta versión con JDK 8; queda pendiente esa comprobación.
+
+Limitaciones: la ventana arranca con un gestor propio vacío, no comparte automáticamente datos con otra ejecución de la consola y no carga ni guarda ficheros. Solo consulta e informa; el botón de ejemplos es exclusivo de demostración. Los datos se pierden al cerrar. No integra SQLite.
