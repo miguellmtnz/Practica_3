@@ -25,7 +25,7 @@ public class GestorAlquileresAppTest {
     }
 
     /////////////////////////////////////////////////////////////////////////////////////
-    // PRUEBAS HEREDADAS DE P2
+    // PRUEBAS HEREDADAS DE P2, ADAPTADAS A LISTAS
 
     @Test
     public void obtieneVehiculosPorTipo() {
@@ -59,7 +59,9 @@ public class GestorAlquileresAppTest {
 
         gestor.agregarAlquiler(alquiler);
 
-        assertSame(alquiler, gestor.obtenerAlquileres()[0]);
+        // Antes se leía la posición 0 del array; ahora además no hay huecos detrás.
+        assertEquals(1, gestor.obtenerAlquileres().size());
+        assertSame(alquiler, gestor.obtenerAlquileres().get(0));
     }
 
     @Test
@@ -70,10 +72,10 @@ public class GestorAlquileresAppTest {
         Alquiler alquiler = crearAlquiler(vehiculo, cliente);
         gestor.agregarAlquiler(alquiler);
 
-        Alquiler[] alquileres = gestor.obtenerAlquileres(cliente);
+        List<Alquiler> alquileres = gestor.obtenerAlquileres(cliente);
 
-        assertEquals(1, alquileres.length);
-        assertSame(alquiler, alquileres[0]);
+        assertEquals(1, alquileres.size());
+        assertSame(alquiler, alquileres.get(0));
     }
 
     @Test
@@ -84,10 +86,118 @@ public class GestorAlquileresAppTest {
         Alquiler alquiler = crearAlquiler(vehiculo, cliente);
         gestor.agregarAlquiler(alquiler);
 
-        Alquiler[] alquileres = gestor.obtenerAlquileres(vehiculo);
+        List<Alquiler> alquileres = gestor.obtenerAlquileres(vehiculo);
 
-        assertEquals(1, alquileres.length);
-        assertSame(alquiler, alquileres[0]);
+        assertEquals(1, alquileres.size());
+        assertSame(alquiler, alquileres.get(0));
+    }
+
+    /////////////////////////////////////////////////////////////////////////////////////
+    // RF-01: COLECCIÓN DE ALQUILERES
+
+    @Test
+    public void sinAlquileresLasListasEstanVacias() {
+        GestorAlquileresApp gestor = new GestorAlquileresApp();
+        Cliente clara = gestor.obtenerClientes().get(0);
+        Vehiculo turismo = gestor.obtenerVehiculos().get(0);
+
+        assertTrue(gestor.obtenerAlquileres().isEmpty());
+        assertTrue(gestor.obtenerAlquileres(clara).isEmpty());
+        assertTrue(gestor.obtenerAlquileres(turismo).isEmpty());
+    }
+
+    @Test
+    public void variosAlquileresConservanOrdenContenidoYReferencias() {
+        GestorAlquileresApp gestor = new GestorAlquileresApp();
+        Cliente clara = gestor.obtenerClientes().get(0);
+        Cliente aitor = gestor.obtenerClientes().get(1);
+        Vehiculo turismo = gestor.obtenerVehiculos().get(0);
+        Vehiculo moto = gestor.obtenerVehiculos().get(1);
+        Alquiler primero = crearAlquiler(turismo, clara);
+        Alquiler segundo = new Alquiler(moto, aitor,
+                LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 3));
+        Alquiler tercero = crearAlquiler(moto, clara);
+
+        gestor.agregarAlquiler(primero);
+        gestor.agregarAlquiler(segundo);
+        gestor.agregarAlquiler(tercero);
+
+        List<Alquiler> todos = gestor.obtenerAlquileres();
+        assertEquals(3, todos.size());
+        assertSame(primero, todos.get(0));
+        assertSame(segundo, todos.get(1));
+        assertSame(tercero, todos.get(2));
+        // Cada alquiler sigue apuntando a los objetos del catálogo.
+        assertSame(aitor, todos.get(1).getCliente());
+        assertSame(moto, todos.get(1).getVehiculo());
+        assertEquals(LocalDate.of(2026, 9, 1), todos.get(1).getFechaInicio());
+        assertEquals(LocalDate.of(2026, 9, 3), todos.get(1).getFechaFin());
+    }
+
+    @Test
+    public void laListaDevueltaNoModificaLosRegistrosDelGestor() {
+        GestorAlquileresApp gestor = new GestorAlquileresApp();
+        Alquiler alquiler = crearAlquiler(gestor.obtenerVehiculos().get(0), gestor.obtenerClientes().get(0));
+        gestor.agregarAlquiler(alquiler);
+
+        gestor.obtenerAlquileres().clear();
+
+        assertEquals(1, gestor.obtenerAlquileres().size());
+    }
+
+    @Test
+    public void registraMasDeMilAlquileresSinLimite() {
+        GestorAlquileresApp gestor = new GestorAlquileresApp();
+        Cliente clara = gestor.obtenerClientes().get(0);
+        Vehiculo turismo = gestor.obtenerVehiculos().get(0);
+        Alquiler primero = null;
+        Alquiler ultimo = null;
+
+        for (int i = 0; i < 1001; i++) {
+            ultimo = crearAlquiler(turismo, clara);
+            if (i == 0) {
+                primero = ultimo;
+            }
+            gestor.agregarAlquiler(ultimo);
+        }
+
+        // Con el array de 1000 posiciones el registro 1.001 se perdía.
+        List<Alquiler> todos = gestor.obtenerAlquileres();
+        assertEquals(1001, todos.size());
+        assertSame(primero, todos.get(0));
+        assertSame(ultimo, todos.get(1000));
+        assertEquals(1001, gestor.obtenerAlquileres(clara).size());
+    }
+
+    @Test
+    public void consultasPorClienteYVehiculoFiltranYMantienenElOrden() {
+        GestorAlquileresApp gestor = new GestorAlquileresApp();
+        Cliente clara = gestor.obtenerClientes().get(0);
+        Cliente aitor = gestor.obtenerClientes().get(1);
+        Cliente lola = gestor.obtenerClientes().get(2);
+        Vehiculo turismo = gestor.obtenerVehiculos().get(0);
+        Vehiculo moto = gestor.obtenerVehiculos().get(1);
+        Vehiculo industrial = gestor.obtenerVehiculos().get(2);
+        Alquiler claraTurismo = crearAlquiler(turismo, clara);
+        Alquiler aitorMoto = crearAlquiler(moto, aitor);
+        Alquiler claraMoto = crearAlquiler(moto, clara);
+        gestor.agregarAlquiler(claraTurismo);
+        gestor.agregarAlquiler(aitorMoto);
+        gestor.agregarAlquiler(claraMoto);
+
+        List<Alquiler> deClara = gestor.obtenerAlquileres(clara);
+        assertEquals(2, deClara.size());
+        assertSame(claraTurismo, deClara.get(0));
+        assertSame(claraMoto, deClara.get(1));
+
+        List<Alquiler> deLaMoto = gestor.obtenerAlquileres(moto);
+        assertEquals(2, deLaMoto.size());
+        assertSame(aitorMoto, deLaMoto.get(0));
+        assertSame(claraMoto, deLaMoto.get(1));
+
+        // Sin coincidencias: lista vacía, no nula.
+        assertTrue(gestor.obtenerAlquileres(lola).isEmpty());
+        assertTrue(gestor.obtenerAlquileres(industrial).isEmpty());
     }
 
     /////////////////////////////////////////////////////////////////////////////////////

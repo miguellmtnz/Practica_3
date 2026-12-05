@@ -8,8 +8,9 @@ public class GestorAlquileresApp {
 
     public static final int PRECIO_BASE = 50;
 
-    private int contadorAlquileres = 0;
-    private Alquiler[] alquileres = new Alquiler[1000];
+    // Alquileres en orden de registro. La lista crece según se necesita:
+    // su tamaño (size) sustituye al antiguo contador y no hay límite de 1000.
+    private List<Alquiler> alquileres = new ArrayList<>();
 
     // Para simplificar, los catálogos de clientes y vehículos están dentro del gestor.
     // En una aplicación real estarían en una base de datos o en otra clase.
@@ -99,75 +100,59 @@ public class GestorAlquileresApp {
     // MÉTODOS PARA GESTIONAR ALQUILERES
 
     /**
-     * Agrega un nuevo alquiler al array de alquileres.
+     * Registra un alquiler al final de la lista. No hay capacidad máxima:
+     * el alquiler 1.001 se añade igual que el primero.
      * @param alquiler
      */
     public void agregarAlquiler(Alquiler alquiler) {
-        if (contadorAlquileres < alquileres.length) {
-            alquileres[contadorAlquileres] = alquiler;
-            contadorAlquileres++;
-        } else {
-            System.out.println("No se pueden agregar más alquileres. Capacidad máxima alcanzada.");
-        }
+        alquileres.add(alquiler);
     }
 
     /**
-     * Devuelve un array con todos los alquileres registrados en el gestor.
+     * Devuelve todos los alquileres registrados, en orden de registro y sin huecos.
+     * Es una copia de la lista: quien la recibe no puede añadir ni quitar
+     * registros del gestor, pero los alquileres son los mismos objetos.
      * @return
      */
-    public Alquiler[] obtenerAlquileres() {
-        return alquileres;
+    public List<Alquiler> obtenerAlquileres() {
+        return new ArrayList<>(alquileres);
     }
 
     /**
-     * Devuelve un array con todos los alquileres de un cliente específico.
+     * Devuelve los alquileres de un cliente, en orden de registro.
+     * Si no tiene ninguno, la lista está vacía.
      * @param cliente
      * @return
      */
-    public Alquiler[] obtenerAlquileres(Cliente cliente) {
-        Alquiler[] alquileresCliente = new Alquiler[alquileres.length];
-        int contador = 0;
+    public List<Alquiler> obtenerAlquileres(Cliente cliente) {
+        List<Alquiler> resultado = new ArrayList<>();
         for (Alquiler alquiler : alquileres) {
-            if (alquiler != null && alquiler.getCliente().equals(cliente)) {
-                alquileresCliente[contador++] = alquiler;
+            if (alquiler.getCliente().equals(cliente)) {
+                resultado.add(alquiler);
             }
         }
-
-        // Ajustar el tamaño del array para que solo contenga los alquileres encontrados
-        Alquiler[] resultado = new Alquiler[contador];
-        System.arraycopy(alquileresCliente, 0, resultado, 0, contador);
         return resultado;
     }
 
     /**
-     * Devuelve un array con todos los alquileres de un vehículo específico.
+     * Devuelve los alquileres de un vehículo, en orden de registro.
+     * Si no tiene ninguno, la lista está vacía.
      * @param vehiculo
      * @return
      */
-    public Alquiler[] obtenerAlquileres(Vehiculo vehiculo) {
-        Alquiler[] alquileresVehiculo = new Alquiler[alquileres.length];
-        int contador = 0;
+    public List<Alquiler> obtenerAlquileres(Vehiculo vehiculo) {
+        List<Alquiler> resultado = new ArrayList<>();
         for (Alquiler alquiler : alquileres) {
-            if (alquiler != null && alquiler.getVehiculo().equals(vehiculo)) {
-                alquileresVehiculo[contador++] = alquiler;
+            if (alquiler.getVehiculo().equals(vehiculo)) {
+                resultado.add(alquiler);
             }
         }
-
-        // Ajustar el tamaño del array para que solo contenga los alquileres encontrados
-        Alquiler[] resultado = new Alquiler[contador];
-        System.arraycopy(alquileresVehiculo, 0, resultado, 0, contador);
         return resultado;
     }
 
     private boolean esClienteFrecuente(Cliente cliente, int umbral) {
         umbral = umbral > 0 ? umbral : 3; // Valor por defecto si el umbral es menor o igual a 0
-        int contadorAlquileresCliente = 0;
-        for (Alquiler alquiler : alquileres) {
-            if (alquiler != null && alquiler.getCliente().equals(cliente)) {
-                contadorAlquileresCliente++;
-            }
-        }
-        return contadorAlquileresCliente >= umbral;
+        return obtenerAlquileres(cliente).size() >= umbral;
     }
 
 
@@ -264,7 +249,7 @@ public class GestorAlquileresApp {
                         System.out.println("opción no implementada");
                         break;              
                     case 3:
-                        Alquiler alqs [] = obtenerAlquileres(cliente);
+                        List<Alquiler> alqs = obtenerAlquileres(cliente);
                         for (Alquiler q: alqs){
                             System.out.print(q);
                         }
@@ -407,9 +392,7 @@ public class GestorAlquileresApp {
     public void listarAlquileres (){
         System.out.println("Listado de alquileres");
         for (Alquiler alq: alquileres){
-            if (alq != null) {
-                System.out.println(alq);
-            }
+            System.out.println(alq);
         }
         System.out.println();
     }
