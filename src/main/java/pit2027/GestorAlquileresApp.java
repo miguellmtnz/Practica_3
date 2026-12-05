@@ -1,6 +1,14 @@
 package pit2027;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 public class GestorAlquileresApp {
 
@@ -152,6 +160,55 @@ public class GestorAlquileresApp {
         return resultado;
     }
 
+    public void guardarAlquileres(Path ruta) throws IOException {
+        List<Alquiler> registrados = Arrays.asList(alquileres).subList(0, contadorAlquileres);
+        String texto = new ConversorAlquileresJson().serializar(registrados);
+        Files.write(ruta, texto.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static <T> List<T> elementosOcupados(T[] catalogo) {
+        List<T> ocupados = new ArrayList<>();
+        for (T elemento : catalogo) {
+            if (elemento != null) {
+                ocupados.add(elemento);
+            }
+        }
+        return ocupados;
+    }
+
+    public void recuperarAlquileres(Path ruta) throws IOException {
+        String texto = String.join("\n", Files.readAllLines(ruta, StandardCharsets.UTF_8));
+        List<Alquiler> recuperados = new ConversorAlquileresJson().deserializar(
+                texto, elementosOcupados(clientes), elementosOcupados(vehiculos));
+
+        // Solo sustituimos el estado cuando todos los registros son válidos.
+        int capacidad = Math.max(alquileres.length, recuperados.size());
+        alquileres = recuperados.toArray(new Alquiler[capacidad]);
+        contadorAlquileres = recuperados.size();
+    }
+
+    private void gestionarFichero(boolean guardar) {
+        String operacion = guardar ? "guardar" : "recuperar";
+        System.out.println("Ruta del fichero JSON:");
+        String entrada = KeyBoard.readString();
+        if (entrada == null || entrada.trim().isEmpty()) {
+            System.out.println("Falta la ruta para " + operacion + " los alquileres.");
+            return;
+        }
+        try {
+            Path ruta = Paths.get(entrada);
+            if (guardar) {
+                guardarAlquileres(ruta);
+                System.out.println("Alquileres guardados.");
+            } else {
+                recuperarAlquileres(ruta);
+                System.out.println("Alquileres recuperados.");
+            }
+        } catch (IOException | IllegalArgumentException e) {
+            System.out.println("Error al " + operacion + " los alquileres: " + e.getMessage());
+        }
+    }
+
     private boolean esClienteFrecuente(Cliente cliente, int umbral) {
         umbral = umbral > 0 ? umbral : 3; // Valor por defecto si el umbral es menor o igual a 0
         int contadorAlquileresCliente = 0;
@@ -199,6 +256,8 @@ public class GestorAlquileresApp {
                 System.out.println("(1) seleccionar coche para alquilar");
                 System.out.println("(2) entregar un coche alquilado");
                 System.out.println("(3) listar su histórico de alquileres");
+                System.out.println("(7) Guardar alquileres");
+                System.out.println("(8) Recuperar alquileres");
 
                 int opcion = KeyBoard.readInt();
                 System.out.println("opción escogida: " + opcion);
@@ -256,6 +315,12 @@ public class GestorAlquileresApp {
                     case 2: 
                         System.out.println("opción no implementada");
                         break;              
+                    case 7:
+                        gestionarFichero(true);
+                        break;
+                    case 8:
+                        gestionarFichero(false);
+                        break;
                     case 3:
                         Alquiler alqs [] = obtenerAlquileres(cliente);
                         for (Alquiler q: alqs){
