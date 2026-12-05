@@ -1,6 +1,9 @@
 package pit2027;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.Arrays;
+import java.util.List;
 
 public class GestorAlquileresApp {
 
@@ -200,6 +203,10 @@ public class GestorAlquileresApp {
                 System.out.println("(2) entregar un coche alquilado");
                 System.out.println("(3) listar su histórico de alquileres");
 
+                System.out.println("(4) consultar alquileres");
+                System.out.println("(5) ordenar alquileres por fecha de inicio");
+                System.out.println("(6) mostrar informe por tipo");
+
                 int opcion = KeyBoard.readInt();
                 System.out.println("opción escogida: " + opcion);
 
@@ -261,6 +268,16 @@ public class GestorAlquileresApp {
                         for (Alquiler q: alqs){
                             System.out.print(q);
                         }
+                        break;
+                    case 4:
+                        consultarAlquileres(cliente);
+                        break;
+                    case 5:
+                        mostrarAlquileres(ConsultasAlquileres.ordenarPorInicio(alquileresRegistrados()));
+                        break;
+                    case 6:
+                        mostrarInforme();
+                        break;
                     default:
                         break;
                 }
@@ -269,6 +286,75 @@ public class GestorAlquileresApp {
                 System.out.println("Debe identificarse correctamente o salir de la app");
             }
         }
+    }
+
+    private List<Alquiler> alquileresRegistrados() {
+        return Arrays.asList(obtenerAlquileres()).subList(0, contadorAlquileres);
+    }
+
+    private String leerTipo() {
+        System.out.println("1. Turismo, 2. Motocicleta, 3. Vehículo Industrial");
+        switch (KeyBoard.readInt()) {
+            case 1: return "Turismo";
+            case 2: return "Motocicleta";
+            case 3: return "VehiculoIndustrial";
+            default:
+                System.out.println("Tipo de vehículo inválido.");
+                return null;
+        }
+    }
+
+    private void consultarAlquileres(Cliente identificado) {
+        System.out.println("(1) Mi cliente (2) Tipo (3) Fechas (4) Mi cliente y tipo"
+                + " (5) Mi cliente y fechas (6) Tipo y fechas (7) Todos");
+        int opcion = KeyBoard.readInt();
+        if (opcion < 1 || opcion > 7) {
+            System.out.println("Consulta inválida.");
+            return;
+        }
+        Cliente cliente = null;
+        String tipo = null;
+        LocalDate desde = null;
+        LocalDate hasta = null;
+        if (opcion == 1 || opcion == 4 || opcion == 5) {
+            cliente = identificado;
+        }
+        if (opcion == 2 || opcion == 4 || opcion == 6) {
+            tipo = leerTipo();
+            if (tipo == null) {
+                return;
+            }
+        }
+        if (opcion == 3 || opcion == 5 || opcion == 6) {
+            try {
+                System.out.println("Fecha inicial del intervalo (AAAA-MM-DD)");
+                desde = LocalDate.parse(KeyBoard.readString());
+                System.out.println("Fecha final del intervalo (AAAA-MM-DD)");
+                hasta = LocalDate.parse(KeyBoard.readString());
+            } catch (DateTimeParseException e) {
+                System.out.println("Formato de fecha inválido.");
+                return;
+            }
+            if (hasta.isBefore(desde)) {
+                System.out.println("La fecha final debe ser igual o posterior a la inicial.");
+                return;
+            }
+        }
+        mostrarAlquileres(ConsultasAlquileres.filtrar(alquileresRegistrados(), cliente, tipo, desde, hasta));
+    }
+
+    private void mostrarAlquileres(List<Alquiler> resultado) {
+        if (resultado.isEmpty()) {
+            System.out.println("Sin alquileres.");
+        }
+        resultado.forEach(System.out::println);
+    }
+
+    private void mostrarInforme() {
+        List<Alquiler> registros = alquileresRegistrados();
+        System.out.println("Total de alquileres: " + registros.size());
+        ConsultasAlquileres.contarPorTipo(registros).forEach(
+                (tipo, cantidad) -> System.out.println(tipo + ": " + cantidad));
     }
 
     public Cliente identificarCliente(){
@@ -308,30 +394,11 @@ public class GestorAlquileresApp {
         while (!seleccionado) {
         
             System.out.println("Estimado Sr./Sra. " + cliente.getNombre());
-            System.out.println("Introduzca el número correspondiente al tipo de vehículo que desea alquilar:");
-            System.out.println("1. Turismo, 2. Motocicleta, 3. Vehículo Industrial: ");
-
-            int tipoVehiculo = KeyBoard.readInt();
-            String tipo = "";
-            Vehiculo [] elegibles = new Vehiculo[100];
-
-            switch (tipoVehiculo) {
-                case 1:
-                    System.out.println("Ha seleccionado Turismo.");
-                    tipo = "Turismo";
-                    break;
-                case 2:
-                    System.out.println("Ha seleccionado Motocicleta.");
-                    tipo = "Motocicleta";
-                    break;
-                case 3:
-                    System.out.println("Ha seleccionado Vehículo Industrial.");
-                    tipo = "VehiculoIndustrial";
-                    break;
-                default:
-                    System.out.println("Opción inválida. Por favor, seleccione un tipo de vehículo válido.");
-                    continue; // Volver a pedir la selección
+            String tipo = leerTipo();
+            if (tipo == null) {
+                continue;
             }
+            Vehiculo[] elegibles;
 
             System.out.println("Vehiculos disponibles");
 
