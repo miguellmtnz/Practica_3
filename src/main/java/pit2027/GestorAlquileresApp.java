@@ -1,5 +1,10 @@
 package pit2027;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -151,6 +156,40 @@ public class GestorAlquileresApp {
         return resultado;
     }
 
+    public void guardarAlquileres(Path ruta) throws IOException {
+        String texto = new ConversorAlquileresJson().serializar(alquileres);
+        Files.write(ruta, texto.getBytes(StandardCharsets.UTF_8));
+    }
+
+    public void recuperarAlquileres(Path ruta) throws IOException {
+        String texto = String.join("\n", Files.readAllLines(ruta, StandardCharsets.UTF_8));
+        List<Alquiler> recuperados = new ConversorAlquileresJson().deserializar(texto, clientes, vehiculos);
+        // Sustituimos el estado solo cuando todos los registros son válidos.
+        alquileres = recuperados;
+    }
+
+    private void gestionarFichero(boolean guardar) {
+        String operacion = guardar ? "guardar" : "recuperar";
+        System.out.println("Ruta del fichero JSON:");
+        String entrada = KeyBoard.readString();
+        if (entrada == null || entrada.trim().isEmpty()) {
+            System.out.println("Falta la ruta para " + operacion + " los alquileres.");
+            return;
+        }
+        try {
+            Path ruta = Paths.get(entrada);
+            if (guardar) {
+                guardarAlquileres(ruta);
+                System.out.println("Alquileres guardados.");
+            } else {
+                recuperarAlquileres(ruta);
+                System.out.println("Alquileres recuperados.");
+            }
+        } catch (IOException | IllegalArgumentException e) {
+            System.out.println("Error al " + operacion + " los alquileres: " + e.getMessage());
+        }
+    }
+
     private boolean esClienteFrecuente(Cliente cliente, int umbral) {
         umbral = umbral > 0 ? umbral : 3; // Valor por defecto si el umbral es menor o igual a 0
         return obtenerAlquileres(cliente).size() >= umbral;
@@ -192,6 +231,8 @@ public class GestorAlquileresApp {
                 System.out.println("(1) seleccionar coche para alquilar");
                 System.out.println("(2) entregar un coche alquilado");
                 System.out.println("(3) listar su histórico de alquileres");
+                System.out.println("(7) Guardar alquileres");
+                System.out.println("(8) Recuperar alquileres");
 
                 System.out.println("(4) consultar alquileres");
                 System.out.println("(5) ordenar alquileres por fecha de inicio");
@@ -267,6 +308,12 @@ public class GestorAlquileresApp {
                         break;
                     case 6:
                         mostrarInforme();
+                        break;
+                    case 7:
+                        gestionarFichero(true);
+                        break;
+                    case 8:
+                        gestionarFichero(false);
                         break;
                     default:
                         break;

@@ -37,7 +37,7 @@ public class ConsultasAlquileresTest {
         assertEquals(Arrays.asList(claraTurismo),
                 ConsultasAlquileres.filtrar(registros, clara, null, diez, quince));
         assertEquals(Arrays.asList(aitorTurismo),
-                ConsultasAlquileres.filtrar(registros, null, "Turismo", diez, diez));
+                ConsultasAlquileres.filtrar(registros, null, "Turismo", diez.minusDays(1), diez));
     }
 
     @Test
