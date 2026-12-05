@@ -1,0 +1,113 @@
+## Cristóbal — Colecciones y funcionamiento previo
+
+RF-01 y RF-02. `GestorAlquileresApp` guarda los alquileres en un `List<Alquiler>` (`ArrayList`) y los catálogos en `List<Cliente>` y `List<Vehiculo>`. `agregarAlquiler` usa `add` y el tamaño de la lista sustituye al contador: desaparecen el límite de 1000 y los huecos nulos. `obtenerAlquileres()` devuelve una copia de la lista en orden de registro, con los mismos objetos; las variantes por cliente y por vehículo, y los filtros de vehículos por tipo y por tipo y categoría, devuelven listas, vacías si no hay coincidencias. El histórico, el listado y el cliente frecuente (umbral 3) recorren solo los alquileres registrados.
+
+Los catálogos conservan los seis clientes y nueve vehículos en el mismo orden. La identificación y la selección usan `size()` y `get(i)`: el número mostrado es la posición en la lista y un número igual a `size()` se rechaza. Se añaden `obtenerClientes()` y `obtenerVehiculos()`, copias con los mismos objetos del catálogo.
+
+### Pruebas
+
+Con Apache Maven 3.9.16 y Eclipse Temurin 1.8.0_514, desde la raíz del proyecto. El POM compila con nivel 1.8 y la ejecución también se hizo sobre Java 8.
+
+- Antes del cambio, `mvn clean test`: 31 pruebas, 0 fallos.
+- Tras migrar los catálogos (primer commit): 39 pruebas, 0 fallos.
+- Tras migrar los alquileres: 44 pruebas, 0 fallos. `GestorAlquileresAppTest` pasa de 5 a 18 pruebas.
+
+Las cinco pruebas heredadas del gestor se adaptan a `List` sin perder sus comprobaciones. Las nuevas cubren cero, uno, varios y 1.001 alquileres (`registraMasDeMilAlquileresSinLimite`), orden, contenido y referencias con `assertSame`, consultas por cliente y vehículo sin coincidencias, los catálogos y sus filtros, la identificación válida (0 y 5) e inválida (6, -2, -1 y texto) y la selección de vehículos válida, inválida (número 3 con tres turismos) y no disponible. Para la selección, la prueba simula el teclado entregando una respuesta en cada lectura, porque `KeyBoard` crea un lector nuevo en cada pregunta.
+
+### Comprobación de consola
+
+Ejecutar el main de `GestorAlquileresApp` con el classpath Maven e introducir cada respuesta cuando aparezca su pregunta. Cada fila comienza en la pregunta de salida.
+
+| Entradas sucesivas | Resultado observado |
+| --- | --- |
+| N 0 1 1 1 0 3 (tres veces) | Clara alquila TNA2020 tres días: costes 150, 150 y 120 (tarifa normal, normal y cliente frecuente) |
+| N 0 3 | Tres alquileres de Clara, todos TNA2020 |
+| N 6 | Número de cliente inválido; vuelve a la pregunta de salida |
+| N 1 1 1 4 3 | Aitor, Turismo, cualquier categoría, número 3: «Número de vehículo no válido» y vuelve a pedir el tipo |
+| 1 4 0 2 | TNA2020 durante dos días, coste 100 |
+| N 1 3 | Un alquiler de Aitor |
+| S | Bye ... |
+
+### Integración local con las ramas de Miguel e Ismael
+
+Se combinaron en local esta rama, `miguel/consultas-informes` e `ismael/persistencia-json`, sin publicar la combinación. Ajustes necesarios al fusionar: `alquileresRegistrados()` devuelve `obtenerAlquileres()` sin `subList`; `guardarAlquileres` serializa la lista; `recuperarAlquileres` pasa los catálogos al conversor y asigna la lista recuperada; desaparece `elementosOcupados`; la selección usa `leerTipo()` con `List<Vehiculo>`; el menú muestra las opciones 1–8 en orden; y las pruebas de persistencia usan `get(i)` y `size()`. Resultado: 55 pruebas, 0 fallos.
+
+Sesión con la combinación: Clara registra TNA2020 y se guarda con 7; Aitor registra MNA2021 y el informe (6) da total 2. Al recuperar con 8, el informe da total 1, el filtro de Clara (4, 1) muestra TNA2020 y el de Aitor queda vacío. Recuperar un JSON truncado y una ruta inexistente muestra el error y vuelve al menú; el informe sigue en 1 y Clara conserva TNA2020.
+
+## Miguel — consultas e informes
+
+Las opciones 4, 5 y 6 permiten filtrar por el cliente identificado, tipo o fechas de inicio (también por parejas), ordenar por inicio y contar los alquileres por tipo. El método alquileresRegistrados obtiene una copia de la lista actual del gestor para las consultas.
+
+Con JUnit 4 pasaron las 31 pruebas iniciales, las 6 de `mvn -Dtest=ConsultasAlquileresTest test` y las 37 de `mvn clean test`. Se comprobaron los registros concretos, los límites inclusivos, el solapamiento, el orden original y los recuentos con registros repetidos del mismo vehículo.
+
+### Sesión del 5 de diciembre de 2026
+
+Ejecutar el main de GestorAlquileresApp con el classpath Maven. Introducir cada respuesta cuando aparezca su pregunta. Cada fila comienza en la pregunta de salida.
+
+| Entradas sucesivas | Resultado observado |
+| --- | --- |
+| N 0 6 | Informe vacío, total 0 |
+| N 0 1 1 1 0 2 | Clara alquila TNA2020 durante dos días, coste 100 |
+| N 1 1 2 1 0 1 | Aitor alquila MNA2021 durante un día, coste 20 |
+| N 0 4 4 1 | Cliente Clara y tipo Turismo devuelven únicamente TNA2020 |
+| N 0 5 | TNA2020 seguido de MNA2021. Ambos empiezan el 5 de diciembre porque la consola registra con la fecha del día. El test de ordenación usa fechas distintas. |
+| N 0 6 | Total 2, Turismo 1 y Motocicleta 1 |
+| S | Bye ... |
+
+## Ismael — Persistencia JSON
+
+Las opciones 7 y 8 del menú guardan y recuperan los alquileres del gestor en UTF-8. La ruta puede ser absoluta o relativa al directorio de ejecución. El guardado serializa la lista actual. La recuperación pasa los catálogos al conversor y espera su resultado completo antes de sustituir la lista de alquileres. Si falla la lectura o la conversión, se conserva la lista anterior.
+
+### Pruebas
+
+Con Maven 3.9.9 y JDK 8, desde la raíz del proyecto:
+
+- Antes del cambio, 31 pruebas pasaron con `mvn clean test`.
+- `mvn -Dtest=PersistenciaAlquileresTest test` ejecutó las cinco pruebas del bloque. Cubren orden, fechas, identidad, repetidos, doble carga, lista vacía, errores de lectura, escritura y fallo en el último registro.
+- Tras el cambio, las 36 pruebas pasaron con `mvn clean test`. En este ordenador se usó una caché escribible con `-Dmaven.repo.local=<ruta-a-la-cache>` y se seleccionó un JDK 8 con `JAVA_HOME`, porque el Java predeterminado era un JRE.
+
+### Comprobación de consola
+
+Ejecutar el main de GestorAlquileresApp. En cada vuelta responder N e identificarse como cliente 0. Introducir cada respuesta cuando la solicite el menú.
+
+1. Registrar con la opción 1 el turismo normal 0 por tres días (TNA2020). Guardar con 7 en un fichero JSON temporal.
+2. Registrar con 1 la motocicleta normal 0 por tres días (MNA2021). La opción 3 mostró ambos alquileres.
+3. Recuperar con 8 el fichero guardado. La opción 3 mostró un solo alquiler, el del turismo.
+4. Recuperar con 8 una ruta inexistente. La consola mostró el error de recuperación y volvió al menú. La opción 3 volvió a mostrar solo el turismo. Salir con S.
+
+## Integración de las tres partes — comprobación en este ordenador
+
+Referencias integradas desde `main` (`3a9ce5a25d8abec5e053e2af5918f77d8b7c1ecf`): Cristóbal `d9b032f69bbc564386711d4f0ca74cdce6f7ca69`, Miguel `adfc5cf6d325cb803f33737d545e08c1fa9905d7` e Ismael `cbbc2ebce4950130ececba006d60f99506899900`. Las fusiones conservan sus commits. Se adaptaron consultas y persistencia a listas, la selección de vehículos y las pruebas de persistencia; el conversor del profesor no se modificó. El test de tipo y fechas busca Turismo del 9 al 10 de diciembre de 2026: solo devuelve el turismo de Aitor, excluyendo el turismo del día 15 y la moto del día 9.
+
+El 5 de diciembre de 2026 se ejecutó:
+
+```sh
+JAVA_HOME=/home/miguel/.jdk/jdk-25.0.2 /home/miguel/.maven/maven-3.9.15/bin/mvn clean test
+```
+
+Resultado: 55 pruebas, 0 fallos, 0 errores y 0 omitidas. Maven 3.9.15 y OpenJDK 25.0.2; el proyecto compila con `source` y `target` 1.8. No se ejecutó con un JDK 8 en este ordenador.
+
+### Sesión de consola reproducible
+
+Tras compilar, ejecutar desde la raíz (ajustar la ruta del JDK y del JAR JSON si es necesario):
+
+```sh
+/home/miguel/.jdk/jdk-25.0.2/bin/java -cp 'target/classes:/home/miguel/.m2/repository/org/json/json/20230227/json-20230227.jar' pit2027.GestorAlquileresApp
+```
+
+Introducir cada valor cuando se solicite; cada línea de la tabla empieza respondiendo `N` y seleccionando cliente (0 Clara, 1 Aitor). No pegar todas las entradas a la vez: `KeyBoard` crea un lector nuevo en cada lectura.
+
+| Entradas sucesivas | Resultado observado |
+| --- | --- |
+| `N 0 1 1 1 0 2` | Clara registra TNA2020 durante dos días. |
+| `N 0 7 /tmp/practica3-sesion.json` | Fichero guardado. |
+| `N 1 1 2 1 0 1` | Aitor registra MNA2021 durante un día. |
+| `N 0 6` | Total 2: Turismo 1 y Motocicleta 1. |
+| `N 0 5` | Ordenación muestra TNA2020 y MNA2021; ambos comienzan el día de la ejecución. |
+| `N 0 4 4 1` | Consulta combinada de Clara y Turismo muestra TNA2020. |
+| `N 0 8 /tmp/practica3-sesion.json` | Recuperación correcta. |
+| `N 0 6` | Total 1, Turismo 1. |
+| `N 0 4 1` | Filtro de Clara muestra TNA2020. |
+| `N 1 4 1` | Filtro de Aitor: `Sin alquileres.` |
+| `N 0 8 /tmp/practica3-no-existe-765432.json` | Error comunicado y vuelta al menú (usar una ruta inexistente). |
+| `N 0 6`, `N 0 4 1`, `S` | Total 1, Clara conserva TNA2020 y la aplicación termina normalmente. |
