@@ -231,12 +231,12 @@ public class GestorAlquileresApp {
                 System.out.println("(1) seleccionar coche para alquilar");
                 System.out.println("(2) entregar un coche alquilado");
                 System.out.println("(3) listar su histórico de alquileres");
-                System.out.println("(7) Guardar alquileres");
-                System.out.println("(8) Recuperar alquileres");
 
                 System.out.println("(4) consultar alquileres");
                 System.out.println("(5) ordenar alquileres por fecha de inicio");
                 System.out.println("(6) mostrar informe por tipo");
+                System.out.println("(7) Guardar alquileres");
+                System.out.println("(8) Recuperar alquileres");
 
                 int opcion = KeyBoard.readInt();
                 System.out.println("opción escogida: " + opcion);

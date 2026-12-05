@@ -74,3 +74,40 @@ Ejecutar el main de GestorAlquileresApp. En cada vuelta responder N e identifica
 2. Registrar con 1 la motocicleta normal 0 por tres días (MNA2021). La opción 3 mostró ambos alquileres.
 3. Recuperar con 8 el fichero guardado. La opción 3 mostró un solo alquiler, el del turismo.
 4. Recuperar con 8 una ruta inexistente. La consola mostró el error de recuperación y volvió al menú. La opción 3 volvió a mostrar solo el turismo. Salir con S.
+
+## Integración de las tres partes — comprobación en este ordenador
+
+Referencias integradas desde `main` (`3a9ce5a25d8abec5e053e2af5918f77d8b7c1ecf`): Cristóbal `d9b032f69bbc564386711d4f0ca74cdce6f7ca69`, Miguel `adfc5cf6d325cb803f33737d545e08c1fa9905d7` e Ismael `cbbc2ebce4950130ececba006d60f99506899900`. Las fusiones conservan sus commits. Se adaptaron consultas y persistencia a listas, la selección de vehículos y las pruebas de persistencia; el conversor del profesor no se modificó. El test de tipo y fechas busca Turismo del 9 al 10 de diciembre de 2026: solo devuelve el turismo de Aitor, excluyendo el turismo del día 15 y la moto del día 9.
+
+El 5 de diciembre de 2026 se ejecutó:
+
+```sh
+JAVA_HOME=/home/miguel/.jdk/jdk-25.0.2 /home/miguel/.maven/maven-3.9.15/bin/mvn clean test
+```
+
+Resultado: 55 pruebas, 0 fallos, 0 errores y 0 omitidas. Maven 3.9.15 y OpenJDK 25.0.2; el proyecto compila con `source` y `target` 1.8. No se ejecutó con un JDK 8 en este ordenador.
+
+### Sesión de consola reproducible
+
+Tras compilar, ejecutar desde la raíz (ajustar la ruta del JDK y del JAR JSON si es necesario):
+
+```sh
+/home/miguel/.jdk/jdk-25.0.2/bin/java -cp 'target/classes:/home/miguel/.m2/repository/org/json/json/20230227/json-20230227.jar' pit2027.GestorAlquileresApp
+```
+
+Introducir cada valor cuando se solicite; cada línea de la tabla empieza respondiendo `N` y seleccionando cliente (0 Clara, 1 Aitor). No pegar todas las entradas a la vez: `KeyBoard` crea un lector nuevo en cada lectura.
+
+| Entradas sucesivas | Resultado observado |
+| --- | --- |
+| `N 0 1 1 1 0 2` | Clara registra TNA2020 durante dos días. |
+| `N 0 7 /tmp/practica3-sesion.json` | Fichero guardado. |
+| `N 1 1 2 1 0 1` | Aitor registra MNA2021 durante un día. |
+| `N 0 6` | Total 2: Turismo 1 y Motocicleta 1. |
+| `N 0 5` | Ordenación muestra TNA2020 y MNA2021; ambos comienzan el día de la ejecución. |
+| `N 0 4 4 1` | Consulta combinada de Clara y Turismo muestra TNA2020. |
+| `N 0 8 /tmp/practica3-sesion.json` | Recuperación correcta. |
+| `N 0 6` | Total 1, Turismo 1. |
+| `N 0 4 1` | Filtro de Clara muestra TNA2020. |
+| `N 1 4 1` | Filtro de Aitor: `Sin alquileres.` |
+| `N 0 8 /tmp/practica3-no-existe-765432.json` | Error comunicado y vuelta al menú (usar una ruta inexistente). |
+| `N 0 6`, `N 0 4 1`, `S` | Total 1, Clara conserva TNA2020 y la aplicación termina normalmente. |
