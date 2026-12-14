@@ -111,3 +111,65 @@ Introducir cada valor cuando se solicite; cada línea de la tabla empieza respon
 | `N 1 4 1` | Filtro de Aitor: `Sin alquileres.` |
 | `N 0 8 /tmp/practica3-no-existe-765432.json` | Error comunicado y vuelta al menú (usar una ruta inexistente). |
 | `N 0 6`, `N 0 4 1`, `S` | Total 1, Clara conserva TNA2020 y la aplicación termina normalmente. |
+
+## Opcional RF-O1 (SQLite) — Cristóbal: base de acceso
+
+Parte completada por Cristóbal en la rama `cristobal/sqlite-base`: controlador JDBC, conexión, tabla e inserción de un `Alquiler`. **Todavía no está conectada al menú**: eso lo hará Ismael (ver «Pendiente» más abajo).
+
+### Dependencia
+
+`org.xerial:sqlite-jdbc:3.55.0.0`, añadida en `pom.xml` solo para este opcional. Es el controlador JDBC de SQLite más usado en Java; incluye el motor SQLite nativo (Windows, Linux y macOS), así que no hay que instalar SQLite. Su POM compila con `<release>8</release>` y sus clases son de versión 52 (Java 8); la única dependencia que declara para ejecución, slf4j, es opcional, por lo que `mvn dependency:tree` solo muestra `sqlite-jdbc`. Se registra sola en `DriverManager` (JDBC 4), sin `Class.forName`.
+
+### Clase y métodos
+
+`pit2027.BaseDatosAlquileres`:
+
+| Elemento | Qué hace |
+| --- | --- |
+| `new BaseDatosAlquileres(Path ruta)` | Guarda la URL `jdbc:sqlite:<ruta>`. Si el fichero no existe, SQLite lo crea al conectar; la carpeta debe existir. Sin rutas fijas: la decide quien crea el objeto. |
+| `void crearTabla() throws SQLException` | `CREATE TABLE IF NOT EXISTS`: se puede llamar al arrancar o antes de cada inserción; si la tabla existe, no cambia nada. |
+| `void insertarAlquiler(Alquiler alquiler) throws SQLException` | Inserta una fila con `PreparedStatement` y cuatro parámetros `?`. Requiere que la tabla exista. |
+
+Cada método abre su propia conexión y la cierra con try-with-resources, también si hay error. Si falla, lanza `SQLException` y no se guarda la fila; la clase no escribe mensajes: **quien llama decide cómo informar al usuario**.
+
+### Esquema
+
+```sql
+CREATE TABLE IF NOT EXISTS alquileres (
+  id          INTEGER PRIMARY KEY,  -- lo asigna SQLite (1, 2, 3...)
+  dni         TEXT NOT NULL,        -- alquiler.getCliente().getDni()
+  matricula   TEXT NOT NULL,        -- alquiler.getVehiculo().getMatricula()
+  fechaInicio TEXT NOT NULL,        -- alquiler.getFechaInicio().toString(), yyyy-MM-dd
+  fechaFin    TEXT NOT NULL         -- alquiler.getFechaFin().toString(), yyyy-MM-dd
+)
+```
+
+Son los mismos cuatro datos que el JSON (`CONTRATO-JSON.md`): identifican cliente y vehículo del catálogo sin copiar catálogos, precios ni disponibilidad. El `id` permite guardar dos alquileres con los mismos datos, igual que el JSON admite repetidos, y da el orden de inserción. Las fechas se guardan como texto ISO porque SQLite no tiene tipo fecha propio; así se leen igual en DBeaver y se ordenan bien. No hay claves ajenas porque clientes y vehículos no están en la base, sino en las listas del gestor.
+
+### Pruebas
+
+Con Apache Maven 3.9.16 y Eclipse Temurin 1.8.0_514 (Java 8), el 14 de diciembre de 2026:
+
+- Antes del cambio, `mvn clean test` sobre `main` (`105f9ba`): 55 pruebas, 0 fallos.
+- Después: 60 pruebas, 0 fallos, 0 errores, 0 omitidas. `BaseDatosAlquileresTest` añade 5, sobre un fichero en `TemporaryFolder` y leyendo la tabla directamente con JDBC:
+  - `crearTabla` deja la tabla vacía y repetirla no borra filas.
+  - Una inserción guarda `1|001|TNA2020|2026-12-14|2026-12-16`.
+  - Tres inserciones (A, B, A) dan tres filas en orden con ids 1, 2 y 3; las repetidas se conservan.
+  - Insertar sin tabla lanza `SQLException` («no such table») y no guarda nada.
+  - Una ruta en una carpeta inexistente lanza `SQLException` en `crearTabla` e `insertarAlquiler`, sin crear el fichero.
+
+Demostración separada del menú (crea la tabla e inserta dos alquileres de Clara con la fecha del día). En PowerShell, desde la raíz:
+
+```powershell
+mvn -q compile dependency:build-classpath "-Dmdep.outputFile=target/cp.txt"
+java -cp "target/classes;$(Get-Content target/cp.txt)" pit2027.BaseDatosAlquileres alquileres-demo.db
+```
+
+Resultado: `Dos alquileres guardados en ...alquileres-demo.db`; leído con JDBC, filas `1 001 TNA2020` y `2 001 MNA2021`. Con una carpeta inexistente muestra `No se pudo guardar en SQLite: [SQLITE_CANTOPEN] ...`. Los ficheros `*.db` están en `.gitignore`.
+
+### Pendiente (Ismael, y comprobación conjunta)
+
+- Conectar `insertarAlquiler` al registro de la consola (`agregarAlquiler` / opción 1), decidir la ruta de la base y cuándo llamar a `crearTabla`.
+- Capturar la `SQLException` y explicar al usuario qué ha pasado. Pendiente de acordar: si el alquiler queda registrado en memoria aunque falle SQLite (no se ha impuesto rollback ni sincronización).
+- Comprobación desde la aplicación.
+- **DBeaver: no comprobado** (no está instalado en este ordenador). Pasos: Nueva conexión → SQLite → Path: el fichero `.db` → Finalizar; abrir Tablas → `alquileres` → pestaña Datos, o ejecutar `SELECT * FROM alquileres;`. Si DBeaver deja una transacción abierta sobre el fichero, una inserción desde Java puede fallar con `SQLITE_BUSY`: desconectar o confirmar en DBeaver antes de probar.
