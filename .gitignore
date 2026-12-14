@@ -22,3 +22,6 @@ target/
 # OS-generated files
 .DS_Store
 Thumbs.db
+
+# Bases SQLite de prueba o demostración (opcional RF-O1)
+*.db

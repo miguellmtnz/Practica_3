@@ -30,6 +30,13 @@
       <artifactId>json</artifactId>
       <version>20230227</version>
     </dependency>
+    <!-- Opcional RF-O1: controlador JDBC de SQLite (Xerial), compilado para Java 8.
+         Incluye el motor SQLite nativo, así que no hay que instalar nada más. -->
+    <dependency>
+      <groupId>org.xerial</groupId>
+      <artifactId>sqlite-jdbc</artifactId>
+      <version>3.55.0.0</version>
+    </dependency>
   </dependencies>
 
   <build>
