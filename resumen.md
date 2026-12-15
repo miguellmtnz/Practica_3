@@ -173,3 +173,60 @@ Resultado: `Dos alquileres guardados en ...alquileres-demo.db`; leído con JDBC,
 - Capturar la `SQLException` y explicar al usuario qué ha pasado. Pendiente de acordar: si el alquiler queda registrado en memoria aunque falle SQLite (no se ha impuesto rollback ni sincronización).
 - Comprobación desde la aplicación.
 - **DBeaver: no comprobado** (no está instalado en este ordenador). Pasos: Nueva conexión → SQLite → Path: el fichero `.db` → Finalizar; abrir Tablas → `alquileres` → pestaña Datos, o ejecutar `SELECT * FROM alquileres;`. Si DBeaver deja una transacción abierta sobre el fichero, una inserción desde Java puede fallar con `SQLITE_BUSY`: desconectar o confirmar en DBeaver antes de probar.
+
+## Ismael — Integración de SQLite
+
+Rama `ismael/sqlite-integracion`, creada sobre `cristobal/sqlite-base` (`83a9653`). Los commits de Cristóbal se conservan. Con esta rama quedan resueltos los puntos que la sección de Cristóbal dejaba pendientes (conectar la clase al menú, ruta, `crearTabla`, captura de la excepción y comprobación desde la aplicación), salvo DBeaver y acordar el criterio de error. **Cristóbal** hizo la dependencia, `BaseDatosAlquileres`, la tabla y `insertarAlquiler`; **Ismael** conecta esa clase con el registro de la consola, gestiona el error y comprueba que los alquileres nuevos se guardan.
+
+### Cuándo se guarda
+Solo al registrar un alquiler con la opción 1 del menú. Orden: se crea el `Alquiler`, se añade a la lista de memoria (`agregarAlquiler`), se calcula y se muestra la tarifa y, después, `guardarEnBaseDatos` llama a `crearTabla()` y `insertarAlquiler(alquiler)` de Cristóbal. La tabla se crea justo antes de cada inserción (`CREATE TABLE IF NOT EXISTS`), así que sirve con una base nueva y con una que ya tiene datos. **Recuperar un JSON (opción 8) no inserta nada en SQLite**: el opcional guarda los alquileres nuevos, y reinsertar un JSON duplicaría filas.
+
+### Dónde queda el fichero
+`GestorAlquileresApp.RUTA_BASE_DATOS_POR_DEFECTO = "alquileres.db"`, ruta relativa a la carpeta desde la que se ejecuta la aplicación (la raíz del proyecto al lanzar desde ahí). Se cambia sin tocar el código con el primer argumento de `main`. Al arrancar se imprime la ruta absoluta. `new GestorAlquileresApp()` (pruebas y Swing) no usa SQLite; `new GestorAlquileresApp(Path)` sí. Los `*.db` están en `.gitignore`.
+
+### Qué ocurre si falla el guardado
+Criterio propuesto, **pendiente de acordar con Miguel y Cristóbal**: el alquiler **permanece registrado en memoria**, con su tarifa y su mensaje, y la consola avisa: «AVISO: el alquiler se ha registrado en la aplicación, pero NO se ha guardado en la base de datos SQLite: …». No se muestra el mensaje de guardado correcto, no se reintenta ni se quita de la lista, y el usuario puede seguir. Sin transacción conjunta memoria + SQLite. Se puede guardar igualmente en JSON con la opción 7.
+
+### Compilar y ejecutar (dependencia JDBC)
+La dependencia `org.xerial:sqlite-jdbc:3.55.0.0` está en `pom.xml` (la añadió Cristóbal); Maven la descarga la primera vez. En PowerShell, desde la raíz:
+
+```powershell
+mvn -q compile dependency:build-classpath "-Dmdep.outputFile=target/cp.txt"
+java -cp "target/classes;$(Get-Content target/cp.txt)" pit2027.GestorAlquileresApp
+# otra ruta: ... pit2027.GestorAlquileresApp C:\ruta\mi.db
+```
+
+### Pruebas
+`IntegracionSqliteTest` (6 pruebas, bases temporales con `TemporaryFolder`) ejecuta `menuPrincipal()` con teclado simulado y lee la tabla directamente con JDBC: una fila con DNI, matrícula y fechas; varios alquileres con uno repetido; fallo de SQLite (carpeta inexistente: el alquiler sigue en memoria, hay aviso y la aplicación continúa; con la carpeta creada el siguiente sí se guarda); recuperar un JSON no inserta ni crea la base; gestor sin ruta no usa SQLite. `TecladoSimulado` de `GestorAlquileresAppTest` pasa de `private` a accesible desde el paquete para reutilizarlo.
+
+Comando y resultado reales, el 15 de diciembre de 2026, desde la raíz de la rama (`mvn clean test`):
+- Apache Maven 3.9.9 y OpenJDK Temurin 25.0.4.1 (el de la extensión Java de VS Code; el `java` del PATH es un JRE 1.8.0_361 sin compilador). El proyecto compila con `source`/`target` 1.8, pero **no se ha ejecutado con un JDK 8**.
+- **66 pruebas, 0 fallos, 0 errores, 0 omitidas, BUILD SUCCESS**: 55 anteriores, 5 de Cristóbal (`BaseDatosAlquileresTest`) y 6 nuevas.
+- Comprobación adicional: al romper el código a propósito (no llamar a `guardarEnBaseDatos`, quitar el alquiler de la lista al fallar SQLite, insertar al recuperar), las pruebas nuevas fallaron.
+
+### Sesión real de consola (15-12-2026)
+Se ejecutó `pit2027.GestorAlquileresApp` en un proceso Java real con una herramienta auxiliar (no incluida en el repositorio) que entrega cada respuesta cuando aparece su pregunta, porque `KeyBoard` crea un lector nuevo en cada lectura. Se pueden teclear a mano las mismas entradas.
+
+| Entradas sucesivas | Resultado observado |
+| --- | --- |
+| `N 0 1 1 1 0 3` | Clara, TNA2020, tres días: «Tarifa normal. coste = 150» y «Alquiler guardado en la base de datos SQLite.» |
+| `N 1 1 2 1 0 1` | Aitor, MNA2021, un día: coste 20, guardado |
+| `N 0 1 1 1 0 3` | Clara repite TNA2020: coste 150, guardado (fila repetida) |
+| `N 0 7 <ruta>.json`, `N 0 6` | JSON guardado; informe: total 3, Motocicleta 1, Turismo 2 |
+| `S` | Bye ... |
+
+Contenido de la tabla leído con JDBC: `1 | 001 | TNA2020 | 2026-12-15 | 2026-12-17`, `2 | 002 | MNA2021 | 2026-12-15 | 2026-12-15`, `3 | 001 | TNA2020 | 2026-12-15 | 2026-12-17` (3 filas).
+
+Fallo de SQLite (base en una carpeta inexistente): `N 0 1 1 1 0 3` muestra «Alquiler realizado. Tarifa normal. coste = 150» y después «AVISO: … NO se ha guardado … [SQLITE_CANTOPEN] Unable to open the database file». `N 0 3` sigue mostrando el alquiler de Clara, el informe da total 1, `S` termina con normalidad y no se crea el fichero.
+
+Recuperar (opción 8) el JSON de la primera sesión sobre la misma base: informe con total 3 y la tabla sigue con **3 filas** (si insertara, habría 6).
+
+### Comprobación en DBeaver
+**Pendiente: no se ha ejecutado** (DBeaver no está instalado en este ordenador). Pasos: Nueva conexión → SQLite → Path: el fichero `.db` que imprime la aplicación → Finalizar → Tablas → `alquileres` → pestaña Datos, o `SELECT * FROM alquileres;`. Si DBeaver deja una transacción abierta, una inserción desde Java puede fallar con `SQLITE_BUSY`: desconectar antes de registrar de nuevo.
+
+### Para revisar con Miguel y Cristóbal
+- Política de error: alquiler en memoria + aviso, sin reintento ni rollback.
+- Tabla creada antes de cada inserción frente a una sola vez al arrancar.
+- El constructor por defecto no usa SQLite (así Swing y las pruebas no crean ficheros).
+- Cambio mínimo de visibilidad de `TecladoSimulado` en `GestorAlquileresAppTest`.
+- Resultados con JDK 25 (compilando a 1.8), sin ejecución en Java 8.
