@@ -176,7 +176,7 @@ Resultado: `Dos alquileres guardados en ...alquileres-demo.db`; leído con JDBC,
 
 ## Ismael — Integración de SQLite
 
-Rama `ismael/sqlite-integracion`, creada sobre `cristobal/sqlite-base` (`83a9653`). Los commits de Cristóbal se conservan. Con esta rama quedan resueltos los puntos que la sección de Cristóbal dejaba pendientes (conectar la clase al menú, ruta, `crearTabla`, captura de la excepción y comprobación desde la aplicación), salvo DBeaver y acordar el criterio de error. **Cristóbal** hizo la dependencia, `BaseDatosAlquileres`, la tabla y `insertarAlquiler`; **Ismael** conecta esa clase con el registro de la consola, gestiona el error y comprueba que los alquileres nuevos se guardan.
+Rama `ismael/sqlite-integracion`, creada sobre `cristobal/sqlite-base` (`83a9653`). Los commits de Cristóbal se conservan. Con esta rama quedan resueltos los puntos que la sección de Cristóbal dejaba pendientes (conectar la clase al menú, ruta, `crearTabla`, captura de la excepción y comprobación desde la aplicación), salvo acordar el criterio de error. **Cristóbal** hizo la dependencia, `BaseDatosAlquileres`, la tabla y `insertarAlquiler`; **Ismael** conecta esa clase con el registro de la consola, gestiona el error y comprueba que los alquileres nuevos se guardan.
 
 ### Cuándo se guarda
 Solo al registrar un alquiler con la opción 1 del menú. Orden: se crea el `Alquiler`, se añade a la lista de memoria (`agregarAlquiler`), se calcula y se muestra la tarifa y, después, `guardarEnBaseDatos` llama a `crearTabla()` y `insertarAlquiler(alquiler)` de Cristóbal. La tabla se crea justo antes de cada inserción (`CREATE TABLE IF NOT EXISTS`), así que sirve con una base nueva y con una que ya tiene datos. **Recuperar un JSON (opción 8) no inserta nada en SQLite**: el opcional guarda los alquileres nuevos, y reinsertar un JSON duplicaría filas.
@@ -222,7 +222,7 @@ Fallo de SQLite (base en una carpeta inexistente): `N 0 1 1 1 0 3` muestra «Alq
 Recuperar (opción 8) el JSON de la primera sesión sobre la misma base: informe con total 3 y la tabla sigue con **3 filas** (si insertara, habría 6).
 
 ### Comprobación en DBeaver
-**Pendiente: no se ha ejecutado** (DBeaver no está instalado en este ordenador). Pasos: Nueva conexión → SQLite → Path: el fichero `.db` que imprime la aplicación → Finalizar → Tablas → `alquileres` → pestaña Datos, o `SELECT * FROM alquileres;`. Si DBeaver deja una transacción abierta, una inserción desde Java puede fallar con `SQLITE_BUSY`: desconectar antes de registrar de nuevo.
+**Hecha el 15-12-2026** con DBeaver 26.3.0 (Community, instalado ese día con winget). Se creó una conexión SQLite sobre el fichero `.db` de la sesión real de consola y se ejecutó `SELECT * FROM alquileres;`: devolvió **3 filas** (3 filas obtenidas) con las columnas `id`, `dni`, `matricula`, `fechaInicio` y `fechaFin`, iguales a las leídas con JDBC: `1 | 001 | TNA2020 | 2026-12-15 | 2026-12-17`, `2 | 002 | MNA2021 | 2026-12-15 | 2026-12-15`, `3 | 001 | TNA2020 | 2026-12-15 | 2026-12-17`. Para repetirlo: Nueva conexión → SQLite → Path: el fichero `.db` que imprime la aplicación → Finalizar → Tablas → `alquileres` → pestaña Datos, o `SELECT * FROM alquileres;`. Si DBeaver deja una transacción abierta, una inserción desde Java puede fallar con `SQLITE_BUSY`: desconectar antes de registrar de nuevo.
 
 ### Para revisar con Miguel y Cristóbal
 - Política de error: alquiler en memoria + aviso, sin reintento ni rollback.
