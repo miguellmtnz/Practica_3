@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -13,6 +14,11 @@ import java.util.List;
 public class GestorAlquileresApp {
 
     public static final int PRECIO_BASE = 50;
+
+    // Opcional RF-O1: fichero SQLite donde se guardan los alquileres nuevos. Es una ruta relativa:
+    // queda en la carpeta desde la que se lanza la aplicación. Se puede cambiar sin tocar el código
+    // pasando otra ruta como primer argumento de main.
+    public static final String RUTA_BASE_DATOS_POR_DEFECTO = "alquileres.db";
 
     // Alquileres en orden de registro. La lista crece según se necesita:
     // su tamaño (size) sustituye al antiguo contador y no hay límite de 1000.
@@ -24,8 +30,22 @@ public class GestorAlquileresApp {
     private List<Cliente> clientes = new ArrayList<>();
     private List<Vehiculo> vehiculos = new ArrayList<>();
 
+    // Base de datos SQLite (Cristóbal) donde se guardan los alquileres nuevos registrados en la consola.
+    // Vale null cuando el gestor se crea sin ruta: entonces no se usa SQLite.
+    private final BaseDatosAlquileres baseDatos;
 
+
+    /** Gestor sin SQLite. Lo usan las pruebas y la ventana Swing, que no deben crear ficheros de base de datos. */
     public GestorAlquileresApp() {
+        this(null);
+    }
+
+    /**
+     * Gestor que guarda en SQLite los alquileres nuevos registrados desde el menú.
+     * @param rutaBaseDatos fichero de la base de datos; null para no usar SQLite.
+     */
+    public GestorAlquileresApp(Path rutaBaseDatos) {
+        this.baseDatos = rutaBaseDatos == null ? null : new BaseDatosAlquileres(rutaBaseDatos);
         inicializarClientes();
         inicializarVehiculos();
     }
@@ -190,6 +210,32 @@ public class GestorAlquileresApp {
         }
     }
 
+    /**
+     * Intenta guardar en SQLite un alquiler que ya está registrado en la lista de memoria.
+     *
+     * Criterio propuesto (pendiente de acordar con Miguel y Cristóbal): si SQLite falla, el alquiler NO se quita
+     * de la lista. El registro en la aplicación y el guardado en la base de datos son dos pasos
+     * independientes y solo el segundo puede fallar; así el precio y el mensaje de registro que ve el
+     * usuario siguen siendo ciertos. Solo se avisa de que no se ha guardado y no se reintenta solo.
+     *
+     * La tabla se crea justo antes de insertar (CREATE TABLE IF NOT EXISTS): funciona con una base
+     * nueva y con una que ya tiene datos, y no hace falta saber si es la primera vez.
+     * Este método se llama solo desde el registro del menú: recuperar un JSON no pasa por aquí.
+     */
+    private void guardarEnBaseDatos(Alquiler alquiler) {
+        if (baseDatos == null) {
+            return;
+        }
+        try {
+            baseDatos.crearTabla();
+            baseDatos.insertarAlquiler(alquiler);
+            System.out.println("Alquiler guardado en la base de datos SQLite.");
+        } catch (SQLException e) {
+            System.out.println("AVISO: el alquiler se ha registrado en la aplicación, "
+                    + "pero NO se ha guardado en la base de datos SQLite: " + e.getMessage());
+        }
+    }
+
     private boolean esClienteFrecuente(Cliente cliente, int umbral) {
         umbral = umbral > 0 ? umbral : 3; // Valor por defecto si el umbral es menor o igual a 0
         return obtenerAlquileres(cliente).size() >= umbral;
@@ -285,7 +331,9 @@ public class GestorAlquileresApp {
                                                         PoliticasDePrecios.Normal, 
                                                         v));
                             }
-                            
+
+                            // El alquiler ya está registrado en memoria; ahora se intenta guardarlo en SQLite.
+                            guardarEnBaseDatos(q);
                         }
                         else{
                             System.out.println("Debe seleccionar un vehículo disponible");
@@ -519,7 +567,11 @@ public class GestorAlquileresApp {
 
 
     public static void main(String [] args){
-        GestorAlquileresApp app = new GestorAlquileresApp();
+        // Primer argumento opcional: ruta del fichero SQLite. Sin argumento se usa alquileres.db
+        // en la carpeta desde la que se ejecuta la aplicación.
+        Path rutaBaseDatos = Paths.get(args.length > 0 ? args[0] : RUTA_BASE_DATOS_POR_DEFECTO);
+        System.out.println("Base de datos SQLite: " + rutaBaseDatos.toAbsolutePath());
+        GestorAlquileresApp app = new GestorAlquileresApp(rutaBaseDatos);
         app.menuPrincipal();
     }
 
