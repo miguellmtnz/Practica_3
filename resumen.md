@@ -114,7 +114,7 @@ Introducir cada valor cuando se solicite; cada línea de la tabla empieza respon
 
 ## Opcional RF-O1 (SQLite) — Cristóbal: base de acceso
 
-Parte completada por Cristóbal en la rama `cristobal/sqlite-base`: controlador JDBC, conexión, tabla e inserción de un `Alquiler`. **Todavía no está conectada al menú**: eso lo hará Ismael (ver «Pendiente» más abajo).
+Parte completada por Cristóbal en la rama `cristobal/sqlite-base`: controlador JDBC, conexión, tabla e inserción de un `Alquiler`. La sección siguiente describe cómo Ismael conectó este código con el menú.
 
 ### Dependencia
 
@@ -167,16 +167,9 @@ java -cp "target/classes;$(Get-Content target/cp.txt)" pit2027.BaseDatosAlquiler
 
 Resultado: `Dos alquileres guardados en ...alquileres-demo.db`; leído con JDBC, filas `1 001 TNA2020` y `2 001 MNA2021`. Con una carpeta inexistente muestra `No se pudo guardar en SQLite: [SQLITE_CANTOPEN] ...`. Los ficheros `*.db` están en `.gitignore`.
 
-### Pendiente (Ismael, y comprobación conjunta)
-
-- Conectar `insertarAlquiler` al registro de la consola (`agregarAlquiler` / opción 1), decidir la ruta de la base y cuándo llamar a `crearTabla`.
-- Capturar la `SQLException` y explicar al usuario qué ha pasado. Pendiente de acordar: si el alquiler queda registrado en memoria aunque falle SQLite (no se ha impuesto rollback ni sincronización).
-- Comprobación desde la aplicación.
-- **DBeaver: no comprobado** (no está instalado en este ordenador). Pasos: Nueva conexión → SQLite → Path: el fichero `.db` → Finalizar; abrir Tablas → `alquileres` → pestaña Datos, o ejecutar `SELECT * FROM alquileres;`. Si DBeaver deja una transacción abierta sobre el fichero, una inserción desde Java puede fallar con `SQLITE_BUSY`: desconectar o confirmar en DBeaver antes de probar.
-
 ## Ismael — Integración de SQLite
 
-Rama `ismael/sqlite-integracion`, creada sobre `cristobal/sqlite-base` (`83a9653`). Los commits de Cristóbal se conservan. Con esta rama quedan resueltos los puntos que la sección de Cristóbal dejaba pendientes (conectar la clase al menú, ruta, `crearTabla`, captura de la excepción y comprobación desde la aplicación), salvo acordar el criterio de error. **Cristóbal** hizo la dependencia, `BaseDatosAlquileres`, la tabla y `insertarAlquiler`; **Ismael** conecta esa clase con el registro de la consola, gestiona el error y comprueba que los alquileres nuevos se guardan.
+Rama `ismael/sqlite-integracion`, creada sobre `cristobal/sqlite-base` (`83a9653`). Los commits de Cristóbal se conservan. **Cristóbal** hizo la dependencia, `BaseDatosAlquileres`, la tabla y `insertarAlquiler`; **Ismael** conecta esa clase con el registro de la consola, gestiona el error y comprueba que los alquileres nuevos se guardan.
 
 ### Cuándo se guarda
 Solo al registrar un alquiler con la opción 1 del menú. Orden: se crea el `Alquiler`, se añade a la lista de memoria (`agregarAlquiler`), se calcula y se muestra la tarifa y, después, `guardarEnBaseDatos` llama a `crearTabla()` y `insertarAlquiler(alquiler)` de Cristóbal. La tabla se crea justo antes de cada inserción (`CREATE TABLE IF NOT EXISTS`), así que sirve con una base nueva y con una que ya tiene datos. **Recuperar un JSON (opción 8) no inserta nada en SQLite**: el opcional guarda los alquileres nuevos, y reinsertar un JSON duplicaría filas.
@@ -185,7 +178,7 @@ Solo al registrar un alquiler con la opción 1 del menú. Orden: se crea el `Alq
 `GestorAlquileresApp.RUTA_BASE_DATOS_POR_DEFECTO = "alquileres.db"`, ruta relativa a la carpeta desde la que se ejecuta la aplicación (la raíz del proyecto al lanzar desde ahí). Se cambia sin tocar el código con el primer argumento de `main`. Al arrancar se imprime la ruta absoluta. `new GestorAlquileresApp()` (pruebas y Swing) no usa SQLite; `new GestorAlquileresApp(Path)` sí. Los `*.db` están en `.gitignore`.
 
 ### Qué ocurre si falla el guardado
-Criterio propuesto, **pendiente de acordar con Miguel y Cristóbal**: el alquiler **permanece registrado en memoria**, con su tarifa y su mensaje, y la consola avisa: «AVISO: el alquiler se ha registrado en la aplicación, pero NO se ha guardado en la base de datos SQLite: …». No se muestra el mensaje de guardado correcto, no se reintenta ni se quita de la lista, y el usuario puede seguir. Sin transacción conjunta memoria + SQLite. Se puede guardar igualmente en JSON con la opción 7.
+El alquiler **permanece registrado en memoria**, con su tarifa y su mensaje. La consola avisa: «AVISO: el alquiler se ha registrado en la aplicación, pero NO se ha guardado en la base de datos SQLite: …». No se muestra el mensaje de guardado correcto, no se reintenta ni se quita de la lista, y el usuario puede seguir. Sin transacción conjunta memoria + SQLite. Se puede guardar igualmente en JSON con la opción 7.
 
 ### Compilar y ejecutar (dependencia JDBC)
 La dependencia `org.xerial:sqlite-jdbc:3.55.0.0` está en `pom.xml` (la añadió Cristóbal); Maven la descarga la primera vez. En PowerShell, desde la raíz:
@@ -230,3 +223,33 @@ Recuperar (opción 8) el JSON de la primera sesión sobre la misma base: informe
 - El constructor por defecto no usa SQLite (así Swing y las pruebas no crean ficheros).
 - Cambio mínimo de visibilidad de `TecladoSimulado` en `GestorAlquileresAppTest`.
 - Resultados con JDK 25 (compilando a 1.8), sin ejecución en Java 8.
+
+## Miguel — Opcional Swing
+
+`VentanaAlquileres` muestra cliente, matrícula, tipo y fechas; «Actualizar» vuelve a consultar el gestor y «Informe» muestra el total y los recuentos por tipo mediante `ConsultasAlquileres`. Si no hay registros, aparece un aviso y el informe da total cero. La aplicación de consola sigue disponible.
+
+Desde la raíz, con Maven y Java instalados:
+
+```sh
+mvn clean test
+mvn dependency:build-classpath -Dmdep.outputFile=target/classpath.txt
+java -cp "target/classes:$(cat target/classpath.txt)" pit2027.VentanaAlquileres
+java -cp "target/classes:$(cat target/classpath.txt)" pit2027.VentanaAlquileres --demo
+```
+
+En VS Code también se puede ejecutar el `main` de `VentanaAlquileres` con el classpath Maven; para la demostración hay que pasar `--demo` como argumento. En ese modo, «Añadir ejemplos» registra en memoria un turismo de Clara y una motocicleta de Aitor, usando el catálogo; después se pulsa «Actualizar». Cada pulsación añade otros dos ejemplos. No se lee ningún archivo.
+
+Comprobación en este ordenador: antes y después de la ampliación, `mvn clean test` ejecutó 55 pruebas sin fallos, errores ni omisiones con Maven 3.9.15 y Microsoft OpenJDK 25.0.2 (`source` y `target` 1.8). Se abrió la ventana en el escritorio y se comprobaron mediante acciones automatizadas el estado vacío y el informe 0, la incorporación de ejemplos, la actualización a dos filas, el informe total 2 con Turismo 1 y Motocicleta 1, y el cierre. La consola arrancó y salió con `S`. No se ha ejecutado esta versión con JDK 8; queda pendiente esa comprobación.
+
+Limitaciones: la ventana arranca con un gestor propio vacío, no comparte automáticamente datos con otra ejecución de la consola y no carga ni guarda ficheros. Solo consulta e informa; el botón de ejemplos es exclusivo de demostración. Los datos se pierden al cerrar. No integra SQLite.
+
+
+## Verificación de la entrega integrada
+
+La integración reúne Swing (PR #5) y SQLite (PR #6, incluida en la rama de la PR #7). Para reproducir la suite completa con el entorno de la asignatura, seleccionar un JDK 8 con `JAVA_HOME` y ejecutar `mvn clean test` desde la raíz.
+
+En la revisión final se compilaron todos los fuentes y tests con `javac` de Azul Zulu 8u452 y se ejecutaron con JUnitCore 4.11, usando las dependencias reales del POM, incluido SQLite JDBC 3.55.0.0. Resultado: **66 pruebas superadas**. Maven no pudo resolver sus plugins en ese entorno, por lo que esta verificación se ejecutó directamente. Swing se compiló con JDK 8 y la comprobación gráfica previa se hizo con JDK 25.
+
+También se ejecutó la consola integrada con JDK 8 sobre una base temporal: alta de Clara y guardado JSON, alta de Aitor, informe de 2, recuperación del JSON e informe de 1. Recuperar una ruta inexistente conservó el total de 1. Una consulta SQL sobre la base confirmó las dos altas originales (001/TNA2020 y 002/MNA2021). La revisión previa de Ismael en DBeaver está descrita arriba.
+
+La propuesta de IA para Swing se limitó a una tabla de consulta, actualización explícita y un informe que reutiliza los recuentos existentes. El modo de demostración permite probar esos controles sin introducir datos persistentes de ejemplo. Su alcance es una vista de consulta con un gestor en memoria. Si se pulsa «Añadir ejemplos», el informe ya ve los nuevos registros y la tabla los muestra al pulsar «Actualizar».
