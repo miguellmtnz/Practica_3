@@ -332,7 +332,7 @@ public class GestorAlquileresAppTest {
      * entregara todo el texto de golpe, el primer lector se quedaría con todas
      * las respuestas.
      */
-    private static class TecladoSimulado extends InputStream {
+    static class TecladoSimulado extends InputStream {
         private final Deque<byte[]> respuestas = new ArrayDeque<>();
         private byte[] actual = new byte[0];
         private int posicion = 0;
