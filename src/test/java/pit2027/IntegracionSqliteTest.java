@@ -162,6 +162,24 @@ public class IntegracionSqliteTest {
     }
 
     @Test(timeout = 20000)
+    public void errorAlRecuperarJsonAvisaYPermiteSeguirUsandoElMenu() throws Exception {
+        GestorAlquileresApp gestor = new GestorAlquileresApp();
+        Path rutaInexistente = temporal.getRoot().toPath().resolve("inexistente.json");
+
+        usarMenu(gestor, CLARA_TURISMO_3_DIAS,
+                new String[] {"N", "0", "8", rutaInexistente.toString()},
+                new String[] {"N", "0", "6", SALIR});
+
+        assertEquals(1, gestor.obtenerAlquileres().size());
+        String mensajes = consola();
+        int error = mensajes.indexOf("Error al recuperar los alquileres:");
+        assertTrue("El menú debe avisar del error", error >= 0);
+        int informe = mensajes.indexOf("Total de alquileres: 1", error);
+        assertTrue("El informe posterior debe conservar el alquiler", informe > error);
+        assertTrue(mensajes.indexOf("Bye ...", informe) > informe);
+    }
+
+    @Test(timeout = 20000)
     public void recuperarUnJsonNoCreaNiRellenaLaBaseDeDatos() throws Exception {
         // Un JSON con dos alquileres guardado por otro gestor (sin SQLite).
         GestorAlquileresApp origen = new GestorAlquileresApp();
