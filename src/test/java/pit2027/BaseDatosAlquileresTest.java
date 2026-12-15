@@ -101,12 +101,14 @@ public class BaseDatosAlquileresTest {
             inaccesible.crearTabla();
             fail("Se esperaba SQLException: la carpeta no existe");
         } catch (SQLException e) {
+            assertEquals("SQLite debe indicar SQLITE_CANTOPEN", 14, e.getErrorCode());
             assertFalse(sinCarpeta.toFile().exists());
         }
         try {
             inaccesible.insertarAlquiler(a);
             fail("Se esperaba SQLException: la carpeta no existe");
         } catch (SQLException e) {
+            assertEquals("SQLite debe indicar SQLITE_CANTOPEN", 14, e.getErrorCode());
             assertFalse(sinCarpeta.toFile().exists());
         }
     }
