@@ -213,9 +213,9 @@ public class GestorAlquileresApp {
     /**
      * Intenta guardar en SQLite un alquiler que ya está registrado en la lista de memoria.
      *
-     * Criterio propuesto (pendiente de acordar con Miguel y Cristóbal): si SQLite falla, el alquiler NO se quita
-     * de la lista. El registro en la aplicación y el guardado en la base de datos son dos pasos
-     * independientes y solo el segundo puede fallar; así el precio y el mensaje de registro que ve el
+     * Si SQLite falla, el alquiler se conserva en memoria.
+     * El registro en la aplicación y el guardado en la base de datos son dos pasos
+     * independientes. Si falla el segundo, el precio y el mensaje de registro que ve el
      * usuario siguen siendo ciertos. Solo se avisa de que no se ha guardado y no se reintenta solo.
      *
      * La tabla se crea justo antes de insertar (CREATE TABLE IF NOT EXISTS): funciona con una base
